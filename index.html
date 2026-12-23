@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>计算器</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: #f3f3f3;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.calculator {
+  width: 360px;
+  background: #f3f3f3;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+}
+
+/* ===== 顶部导航 ===== */
+.topbar {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  background: #f3f3f3;
+  gap: 8px;
+}
+
+.hamburger {
+  font-size: 18px;
+  cursor: pointer;
+  color: #333;
+  width: 32px;
+  text-align: center;
+  user-select: none;
+}
+.hamburger:hover { background: #e5e5e5; border-radius: 4px; }
+
+.title {
+  font-size: 15px;
+  color: #333;
+  flex: 1;
+}
+
+/* 模式选择下拉 */
+.mode-select {
+  display: none;
+  position: absolute;
+  top: 40px;
+  left: 12px;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  z-index: 100;
+  min-width: 200px;
+  overflow: hidden;
+}
+.mode-select.open { display: block; }
+.mode-select div {
+  padding: 10px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  color: #333;
+}
+.mode-select div:hover { background: #f0f0f0; }
+.mode-select div.active { background: #e8e8e8; font-weight: 600; }
+
+/* ===== 显示区 ===== */
+.display {
+  padding: 8px 16px 4px;
+  text-align: right;
+  background: #f3f3f3;
+}
+
+.expression {
+  font-size: 14px;
+  color: #888;
+  min-height: 20px;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.result {
+  font-size: 42px;
+  color: #333;
+  font-weight: 600;
+  min-height: 56px;
+  overflow: hidden;
+}
+
+/* ===== 按钮区 ===== */
+.keypad {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+}
+
+/* 标准模式 4列 */
+.calculator.standard .keypad {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+/* 科学模式 5列 */
+.calculator.scientific .keypad {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+/* 程序员模式 5列 */
+.calculator.programmer .keypad {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.btn {
+  height: 56px;
+  border: none;
+  background: #fbfbfb;
+  font-size: 18px;
+  color: #333;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.1s;
+  user-select: none;
+  font-family: inherit;
+}
+.btn:hover { background: #e8e8e8; }
+.btn:active { background: #d0d0d0; }
+
+.btn.num { background: #fff; font-size: 20px; }
+.btn.num:hover { background: #f0f0f0; }
+
+.btn.op { background: #f3f3f3; }
+.btn.eq {
+  background: #0078d4;
+  color: #fff;
+  font-size: 20px;
+}
+.btn.eq:hover { background: #006cbd; }
+
+.btn.fn { background: #f3f3f3; font-size: 16px; }
+.btn.fn-sci { font-size: 15px; }
+
+.btn.active-toggle {
+  background: #0078d4;
+  color: #fff;
+}
+
+/* 隐藏类 */
+.hidden { display: none !important; }
+
+/* ===== 历史/记忆面板 ===== */
+.side-panel {
+  width: 280px;
+  background: #fff;
+  border-radius: 8px 0 0 8px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid #e0e0e0;
+}
+.panel-tab {
+  padding: 10px 20px;
+  font-size: 14px;
+  cursor: pointer;
+  color: #666;
+  border-bottom: 2px solid transparent;
+}
+.panel-tab.active {
+  color: #0078d4;
+  border-bottom-color: #0078d4;
+  font-weight: 600;
+}
+
+.panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.panel-item {
+  padding: 10px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: right;
+  margin-bottom: 4px;
+}
+.panel-item:hover { background: #f5f5f5; }
+.panel-item .expr { font-size: 13px; color: #888; }
+.panel-item .val { font-size: 18px; color: #333; }
+
+.panel-empty {
+  text-align: center;
+  color: #999;
+  font-size: 14px;
+  padding: 40px 20px;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+}
+.panel-header .label { font-size: 14px; color: #666; }
+.panel-header .actions { display: flex; gap: 4px; }
+.panel-header .actions button {
+  background: none;
+  border: none;
+  font-size: 14px;
+  cursor: pointer;
+  color: #666;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.panel-header .actions button:hover { background: #f0f0f0; }
+
+.main-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+/* ===== 程序员模式特殊 ===== */
+.base-selector {
+  display: flex;
+  padding: 8px 16px;
+  gap: 16px;
+  background: #f3f3f3;
+}
+.base-selector label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: #333;
+  cursor: pointer;
+}
+.base-selector input { cursor: pointer; }
+
+.bit-display {
+  padding: 4px 16px;
+  font-size: 12px;
+  color: #888;
+  text-align: right;
+  min-height: 20px;
+  word-break: break-all;
+}
+
+/* 科学模式第二行函数 */
+.deg-rad-toggle {
+  padding: 4px 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.deg-rad-toggle button {
+  background: none;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #333;
+}
+.deg-rad-toggle button.active {
+  background: #0078d4;
+  color: #fff;
+  border-color: #0078d4;
+}
+
+/* ===== 工具栏（记忆按钮） ===== */
+.memory-bar {
+  display: flex;
+  padding: 4px 8px;
+  gap: 2px;
+  background: #f3f3f3;
+}
+.mem-btn {
+  flex: 1;
+  height: 36px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: #666;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.mem-btn:hover { background: #e8e8e8; }
+.mem-btn:disabled { color: #ccc; cursor: default; }
+.mem-btn:disabled:hover { background: transparent; }
+</style>
+</head>
+<body>
+
+<div class="main-wrap">
+
+  <!-- 历史/记忆侧边栏 -->
+  <div class="side-panel" id="sidePanel">
+    <div class="panel-tabs">
+      <div class="panel-tab active" data-tab="history" onclick="switchTab('history')">历史记录</div>
+      <div class="panel-tab" data-tab="memory" onclick="switchTab('memory')">内存</div>
+    </div>
+    <div class="panel-header">
+      <span class="label" id="panelLabel">历史记录</span>
+      <div class="actions">
+        <button onclick="clearPanel()" title="清除">🗑</button>
+      </div>
+    </div>
+    <div class="panel-content" id="panelContent">
+      <div class="panel-empty">尚无历史记录</div>
+    </div>
+  </div>
+
+  <!-- 计算器主体 -->
+  <div class="calculator standard" id="calculator">
+
+    <!-- 顶栏 -->
+    <div class="topbar">
+      <div class="hamburger" onclick="toggleModeMenu()">☰</div>
+      <div class="title" id="titleText">标准</div>
+      <div class="hamburger" onclick="toggleSidePanel()" style="font-size:16px">⏶</div>
+    </div>
+
+    <!-- 模式菜单 -->
+    <div class="mode-select" id="modeMenu">
+      <div class="active" data-mode="standard" onclick="setMode('standard')">标准</div>
+      <div data-mode="scientific" onclick="setMode('scientific')">科学</div>
+      <div data-mode="programmer" onclick="setMode('programmer')">程序员</div>
+    </div>
+
+    <!-- 显示区 -->
+    <div class="display">
+      <div class="expression" id="expression"></div>
+      <div class="result" id="result">0</div>
+    </div>
+
+    <!-- 科学模式：角度/弧度切换 -->
+    <div class="deg-rad-toggle hidden" id="degRadToggle">
+      <button class="active" id="degBtn" onclick="setAngleMode('deg')">DEG</button>
+      <button id="radBtn" onclick="setAngleMode('rad')">RAD</button>
+      <button id="gradBtn" onclick="setAngleMode('grad')">GRAD</button>
+    </div>
+
+    <!-- 程序员模式：进制选择 -->
+    <div class="base-selector hidden" id="baseSelector">
+      <label><input type="radio" name="base" value="16" onclick="setBase(16)"> HEX</label>
+      <label><input type="radio" name="base" value="10" onclick="setBase(10)" checked> DEC</label>
+      <label><input type="radio" name="base" value="8" onclick="setBase(8)"> OCT</label>
+      <label><input type="radio" name="base" value="2" onclick="setBase(2)"> BIN</label>
+    </div>
+    <div class="bit-display hidden" id="bitDisplay"></div>
+
+    <!-- 内存按钮栏 -->
+    <div class="memory-bar">
+      <button class="mem-btn" onclick="memClear()" id="mcBtn" disabled>MC</button>
+      <button class="mem-btn" onclick="memRecall()" id="mrBtn" disabled>MR</button>
+      <button class="mem-btn" onclick="memAdd()">M+</button>
+      <button class="mem-btn" onclick="memSubtract()">M-</button>
+      <button class="mem-btn" onclick="memStore()">MS</button>
+    </div>
+
+    <!-- 按键区 -->
+    <div class="keypad" id="keypad">
+    </div>
+  </div>
+</div>
+
+<!-- 按钮模板（放在 keypad 外部，避免 innerHTML='' 被清除） -->
+<template id="standardButtons">
+        <button class="btn fn" onclick="doPercent()">%</button>
+        <button class="btn fn" onclick="clearEntry()">CE</button>
+        <button class="btn fn" onclick="clearAll()">C</button>
+        <button class="btn fn" onclick="backspace()">⌫</button>
+
+        <button class="btn fn" onclick="reciprocal()">⅟x</button>
+        <button class="btn fn" onclick="square()">x²</button>
+        <button class="btn fn" onclick="sqrt()">√x</button>
+        <button class="btn op" onclick="setOperator('/')">÷</button>
+
+        <button class="btn num" onclick="inputNum('7')">7</button>
+        <button class="btn num" onclick="inputNum('8')">8</button>
+        <button class="btn num" onclick="inputNum('9')">9</button>
+        <button class="btn op" onclick="setOperator('*')">×</button>
+
+        <button class="btn num" onclick="inputNum('4')">4</button>
+        <button class="btn num" onclick="inputNum('5')">5</button>
+        <button class="btn num" onclick="inputNum('6')">6</button>
+        <button class="btn op" onclick="setOperator('-')">−</button>
+
+        <button class="btn num" onclick="inputNum('1')">1</button>
+        <button class="btn num" onclick="inputNum('2')">2</button>
+        <button class="btn num" onclick="inputNum('3')">3</button>
+        <button class="btn op" onclick="setOperator('+')">+</button>
+
+        <button class="btn num" onclick="toggleSign()">±</button>
+        <button class="btn num" onclick="inputNum('0')">0</button>
+        <button class="btn num" onclick="inputDot()">.</button>
+        <button class="btn eq" onclick="equals()">=</button>
+</template>
+
+<!-- 科学模式按钮 -->
+<template id="scientificButtons">
+        <button class="btn fn fn-sci" onclick="doFunc('sin')">sin</button>
+        <button class="btn fn fn-sci" onclick="doFunc('cos')">cos</button>
+        <button class="btn fn fn-sci" onclick="doFunc('tan')">tan</button>
+        <button class="btn fn fn-sci" onclick="setOperator('^')">x^y</button>
+        <button class="btn fn fn-sci" onclick="doFunc('log')">log</button>
+
+        <button class="btn fn fn-sci" onclick="doFunc('asin')">sin⁻¹</button>
+        <button class="btn fn fn-sci" onclick="doFunc('acos')">cos⁻¹</button>
+        <button class="btn fn fn-sci" onclick="doFunc('atan')">tan⁻¹</button>
+        <button class="btn fn fn-sci" onclick="doFunc('ln')">ln</button>
+        <button class="btn fn fn-sci" onclick="doFunc('exp')">eˣ</button>
+
+        <button class="btn fn fn-sci" onclick="doFunc('fact')">n!</button>
+        <button class="btn fn fn-sci" onclick="doFunc('inv')">⅟x</button>
+        <button class="btn fn fn-sci" onclick="doFunc('abs')">|x|</button>
+        <button class="btn fn fn-sci" onclick="inputConst('pi')">π</button>
+        <button class="btn fn fn-sci" onclick="inputConst('e')">e</button>
+
+        <button class="btn fn" onclick="doPercent()">%</button>
+        <button class="btn fn" onclick="clearEntry()">CE</button>
+        <button class="btn fn" onclick="clearAll()">C</button>
+        <button class="btn fn" onclick="backspace()">⌫</button>
+        <button class="btn op" onclick="setOperator('/')">÷</button>
+
+        <button class="btn fn fn-sci" onclick="square()">x²</button>
+        <button class="btn num" onclick="inputNum('7')">7</button>
+        <button class="btn num" onclick="inputNum('8')">8</button>
+        <button class="btn num" onclick="inputNum('9')">9</button>
+        <button class="btn op" onclick="setOperator('*')">×</button>
+
+        <button class="btn fn fn-sci" onclick="sqrt()">√x</button>
+        <button class="btn num" onclick="inputNum('4')">4</button>
+        <button class="btn num" onclick="inputNum('5')">5</button>
+        <button class="btn num" onclick="inputNum('6')">6</button>
+        <button class="btn op" onclick="setOperator('-')">−</button>
+
+        <button class="btn fn fn-sci" onclick="doFunc('tenPow')">10ˣ</button>
+        <button class="btn num" onclick="inputNum('1')">1</button>
+        <button class="btn num" onclick="inputNum('2')">2</button>
+        <button class="btn num" onclick="inputNum('3')">3</button>
+        <button class="btn op" onclick="setOperator('+')">+</button>
+
+        <button class="btn num" onclick="toggleSign()">±</button>
+        <button class="btn num" onclick="inputNum('0')">0</button>
+        <button class="btn num" onclick="inputDot()">.</button>
+        <button class="btn fn fn-sci" onclick="setOperator('mod')">mod</button>
+        <button class="btn eq" onclick="equals()">=</button>
+</template>
+
+<!-- 程序员模式按钮 -->
+<template id="programmerButtons">
+        <button class="btn fn" onclick="progOp('and')">AND</button>
+        <button class="btn fn" onclick="progOp('or')">OR</button>
+        <button class="btn fn" onclick="progOp('xor')">XOR</button>
+        <button class="btn fn" onclick="progOp('not')">NOT</button>
+        <button class="btn fn" onclick="progOp('shiftLeft')">Lsh</button>
+
+        <button class="btn fn" onclick="progOp('shiftRight')">Rsh</button>
+        <button class="btn fn" onclick="progOp('mod')">mod</button>
+        <button class="btn fn" onclick="clearEntry()">CE</button>
+        <button class="btn fn" onclick="clearAll()">C</button>
+        <button class="btn fn" onclick="backspace()">⌫</button>
+
+        <button class="btn fn fn-sci" onclick="progFunc('abs')">|x|</button>
+        <button class="btn fn fn-sci" onclick="progFunc('double')">×2</button>
+        <button class="btn fn fn-sci" onclick="progFunc('half')">÷2</button>
+        <button class="btn fn fn-sci" onclick="progFunc('square')">x²</button>
+        <button class="btn op" onclick="setOperator('/')">÷</button>
+
+        <button class="btn fn fn-sci" onclick="progChar('A')">A</button>
+        <button class="btn num" onclick="inputNum('7')">7</button>
+        <button class="btn num" onclick="inputNum('8')">8</button>
+        <button class="btn num" onclick="inputNum('9')">9</button>
+        <button class="btn op" onclick="setOperator('*')">×</button>
+
+        <button class="btn fn fn-sci" onclick="progChar('B')">B</button>
+        <button class="btn num" onclick="inputNum('4')">4</button>
+        <button class="btn num" onclick="inputNum('5')">5</button>
+        <button class="btn num" onclick="inputNum('6')">6</button>
+        <button class="btn op" onclick="setOperator('-')">−</button>
+
+        <button class="btn fn fn-sci" onclick="progChar('C')">C</button>
+        <button class="btn num" onclick="inputNum('1')">1</button>
+        <button class="btn num" onclick="inputNum('2')">2</button>
+        <button class="btn num" onclick="inputNum('3')">3</button>
+        <button class="btn op" onclick="setOperator('+')">+</button>
+
+        <button class="btn fn fn-sci" onclick="progChar('D')">D</button>
+        <button class="btn fn fn-sci" onclick="progChar('E')">E</button>
+        <button class="btn fn fn-sci" onclick="progChar('F')">F</button>
+        <button class="btn num" onclick="inputNum('0')">0</button>
+        <button class="btn eq" onclick="equals()">=</button>
+</template>
+
+<script>
+// ============================================================
+// 计算器核心逻辑 — 反向工程自 Windows 11 计算器
+// ============================================================
+
+const State = {
+  mode: 'standard',        // standard | scientific | programmer
+  angleMode: 'deg',        // deg | rad | grad
+  base: 10,                // 2 | 8 | 10 | 16
+  current: '0',            // 当前输入值（字符串）
+  previous: null,          // 上一个操作数
+  operator: null,          // 当前操作符
+  expression: '',          // 表达式显示
+  justEvaluated: false,   // 刚按了等号
+  memory: 0,
+  history: [],
+  memoryList: [],
+};
+
+// ===== 显示更新 =====
+function updateDisplay() {
+  const resultEl = document.getElementById('result');
+  const exprEl = document.getElementById('expression');
+
+  // 程序员模式按进制显示
+  if (State.mode === 'programmer') {
+    resultEl.textContent = formatByBase(State.current);
+    exprEl.textContent = State.expression;
+    updateBitDisplay();
+  } else {
+    resultEl.textContent = formatNumber(State.current);
+    exprEl.textContent = State.expression;
+  }
+}
+
+function formatNumber(str) {
+  if (str === 'Error') return 'Error';
+  const num = parseFloat(str);
+  if (isNaN(num)) return str;
+  // 大数/小数用科学计数法
+  if (Math.abs(num) >= 1e16 || (Math.abs(num) < 1e-10 && num !== 0)) {
+    return num.toExponential(10).replace(/\.?0+e/, 'e');
+  }
+  // 最多保留15位有效数字
+  let formatted = num.toPrecision(15);
+  // 去掉多余的零
+  formatted = parseFloat(formatted).toString();
+  // 加千分位（仅整数部分）
+  if (!formatted.includes('e') && !formatted.includes('E')) {
+    const parts = formatted.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  }
+  return formatted;
+}
+
+function formatByBase(str) {
+  let num;
+  if (str.startsWith('-')) {
+    num = BigInt(parseInt(str) >>> 0) > 0n ? BigInt(parseInt(str)) : parseBigInt(str);
+  } else {
+    num = parseBigInt(str);
+  }
+  if (num === null) return str;
+  const neg = num < 0n;
+  const absVal = neg ? -num : num;
+  let result;
+  switch (State.base) {
+    case 16: result = absVal.toString(16).toUpperCase(); break;
+    case 8:  result = absVal.toString(8); break;
+    case 2:  result = absVal.toString(2); break;
+    default: result = absVal.toString(10); break;
+  }
+  return (neg ? '-' : '') + result;
+}
+
+function parseBigInt(str) {
+  try {
+    // 处理小数：取整
+    if (str.includes('.')) {
+      return BigInt(Math.trunc(parseFloat(str)));
+    }
+    return BigInt(str);
+  } catch(e) {
+    return null;
+  }
+}
+
+function updateBitDisplay() {
+  const el = document.getElementById('bitDisplay');
+  if (State.mode !== 'programmer') { el.textContent = ''; return; }
+  let num = parseBigInt(State.current);
+  if (num === null) { el.textContent = ''; return; }
+  const bits = [];
+  const absNum = num < 0n ? -num : num;
+  let bin = absNum.toString(2);
+  // 补齐到 64 位
+  bin = bin.padStart(64, '0');
+  // 按 8 位分组显示
+  for (let i = 0; i < 64; i += 8) {
+    bits.push(bin.substring(i, i + 8));
+  }
+  el.textContent = (num < 0n ? '-' : '') + bits.join(' ');
+}
+
+// ===== 模式切换 =====
+function setMode(mode) {
+  State.mode = mode;
+  const calc = document.getElementById('calculator');
+  calc.className = 'calculator ' + mode;
+
+  document.getElementById('titleText').textContent =
+    { standard: '标准', scientific: '科学', programmer: '程序员' }[mode];
+
+  // 显示/隐藏特定区域
+  document.getElementById('degRadToggle').classList.toggle('hidden', mode !== 'scientific');
+  document.getElementById('baseSelector').classList.toggle('hidden', mode !== 'programmer');
+  document.getElementById('bitDisplay').classList.toggle('hidden', mode !== 'programmer');
+
+  // 加载对应按钮
+  loadButtons(mode);
+
+  // 关闭菜单
+  document.getElementById('modeMenu').classList.remove('open');
+  // 更新菜单激活态
+  document.querySelectorAll('#modeMenu > div').forEach(d => {
+    d.classList.toggle('active', d.dataset.mode === mode);
+  });
+
+  clearAll();
+}
+
+function loadButtons(mode) {
+  const keypad = document.getElementById('keypad');
+  const tpl = document.getElementById(mode + 'Buttons');
+  keypad.innerHTML = '';
+  // 先把克隆的节点存到静态数组，避免 forEach 遍历时动态 NodeList 变化导致跳过元素
+  const nodes = Array.from(tpl.content.cloneNode(true).childNodes).filter(n => n.nodeType === 1);
+  nodes.forEach(node => keypad.appendChild(node));
+}
+
+function toggleModeMenu() {
+  document.getElementById('modeMenu').classList.toggle('open');
+}
+
+function toggleSidePanel() {
+  const panel = document.getElementById('sidePanel');
+  panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+}
+
+// ===== 角度模式 =====
+function setAngleMode(mode) {
+  State.angleMode = mode;
+  document.getElementById('degBtn').classList.toggle('active', mode === 'deg');
+  document.getElementById('radBtn').classList.toggle('active', mode === 'rad');
+  document.getElementById('gradBtn').classList.toggle('active', mode === 'grad');
+}
+
+// ===== 进制切换 =====
+function setBase(base) {
+  State.base = base;
+  // 重新显示当前值
+  updateDisplay();
+}
+
+// ===== 输入处理 =====
+function inputNum(digit) {
+  if (State.justEvaluated) {
+    State.current = '0';
+    State.expression = '';
+    State.justEvaluated = false;
+  }
+  if (State.mode === 'programmer') {
+    // 检查数字是否合法（如二进制不能输入2-9）
+    if (!isValidDigitForBase(digit, State.base)) return;
+    if (State.current === '0') {
+      State.current = digit;
+    } else {
+      State.current += digit;
+    }
+  } else {
+    if (State.current === '0') {
+      State.current = digit;
+    } else {
+      State.current += digit;
+    }
+  }
+  updateDisplay();
+}
+
+function isValidDigitForBase(digit, base) {
+  const d = parseInt(digit, 16);
+  return d < base;
+}
+
+function progChar(ch) {
+  if (State.base < 16) return;
+  if (State.justEvaluated) {
+    State.current = '0';
+    State.expression = '';
+    State.justEvaluated = false;
+  }
+  if (State.current === '0') {
+    State.current = ch;
+  } else {
+    State.current += ch;
+  }
+  updateDisplay();
+}
+
+function inputDot() {
+  if (State.mode === 'programmer') return;
+  if (State.justEvaluated) {
+    State.current = '0';
+    State.expression = '';
+    State.justEvaluated = false;
+  }
+  if (!State.current.includes('.')) {
+    State.current += '.';
+  }
+  updateDisplay();
+}
+
+function inputConst(name) {
+  const val = name === 'pi' ? Math.PI : Math.E;
+  State.current = val.toString();
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+function toggleSign() {
+  if (State.current === '0' || State.current === 'Error') return;
+  if (State.current.startsWith('-')) {
+    State.current = State.current.substring(1);
+  } else {
+    State.current = '-' + State.current;
+  }
+  updateDisplay();
+}
+
+function backspace() {
+  if (State.current === 'Error') { clearAll(); return; }
+  if (State.justEvaluated) return;
+  if (State.current.length === 1 || (State.current.length === 2 && State.current.startsWith('-'))) {
+    State.current = '0';
+  } else {
+    State.current = State.current.slice(0, -1);
+  }
+  updateDisplay();
+}
+
+function clearEntry() {
+  State.current = '0';
+  updateDisplay();
+}
+
+function clearAll() {
+  State.current = '0';
+  State.previous = null;
+  State.operator = null;
+  State.expression = '';
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+// ===== 运算符 =====
+function setOperator(op) {
+  if (State.current === 'Error') return;
+
+  const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷', '^': '^', mod: 'mod' }[op] || op;
+
+  if (State.operator && !State.justEvaluated) {
+    // 连续运算：先计算
+    calculate();
+  }
+
+  State.previous = State.current;
+  State.operator = op;
+  State.expression = formatNumber(State.previous) + ' ' + opSymbol;
+  State.justEvaluated = false;
+  State.current = '0';
+  updateDisplay();
+  // 但显示上要保留 previous 在结果区？Windows 计算器保留 previous 显示
+  document.getElementById('result').textContent = formatNumber(State.previous);
+}
+
+function calculate() {
+  if (State.operator === null || State.previous === null) return;
+  const a = parseFloat(State.previous);
+  const b = parseFloat(State.current);
+  let result;
+
+  switch (State.operator) {
+    case '+': result = a + b; break;
+    case '-': result = a - b; break;
+    case '*': result = a * b; break;
+    case '/':
+      if (b === 0) { State.current = 'Error'; return; }
+      result = a / b; break;
+    case '^': result = Math.pow(a, b); break;
+    case 'mod': result = a % b; break;
+    default: return;
+  }
+  State.current = formatResult(result);
+}
+
+function formatResult(num) {
+  if (!isFinite(num)) return 'Error';
+  if (Math.abs(num) >= 1e16 || (Math.abs(num) < 1e-10 && num !== 0)) {
+    return num.toExponential(10);
+  }
+  return parseFloat(num.toPrecision(15)).toString();
+}
+
+function equals() {
+  if (State.current === 'Error') return;
+  if (State.operator === null) return;
+
+  const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷', '^': '^', mod: 'mod' }[State.operator] || State.operator;
+  const exprText = formatNumber(State.previous) + ' ' + opSymbol + ' ' + formatNumber(State.current) + ' =';
+
+  calculate();
+
+  if (State.current !== 'Error') {
+    // 添加到历史
+    addHistory(exprText, formatNumber(State.current));
+  }
+
+  State.expression = exprText;
+  State.justEvaluated = true;
+  State.operator = null;
+  State.previous = null;
+  updateDisplay();
+}
+
+// ===== 一元函数 =====
+function doFunc(fn) {
+  if (State.current === 'Error') return;
+  const x = parseFloat(State.current);
+  let result;
+  const angleFactor = State.angleMode === 'deg' ? Math.PI / 180 : State.angleMode === 'grad' ? Math.PI / 200 : 1;
+
+  switch (fn) {
+    case 'sin':   result = Math.sin(x * angleFactor); break;
+    case 'cos':   result = Math.cos(x * angleFactor); break;
+    case 'tan':   result = Math.tan(x * angleFactor); break;
+    case 'asin':  result = Math.asin(x) / angleFactor; break;
+    case 'acos':  result = Math.acos(x) / angleFactor; break;
+    case 'atan':  result = Math.atan(x) / angleFactor; break;
+    case 'log':   result = Math.log10(x); break;
+    case 'ln':    result = Math.log(x); break;
+    case 'exp':   result = Math.exp(x); break;
+    case 'fact':  result = factorial(x); break;
+    case 'inv':   if (x === 0) { State.current = 'Error'; updateDisplay(); return; } result = 1 / x; break;
+    case 'abs':   result = Math.abs(x); break;
+    case 'tenPow': result = Math.pow(10, x); break;
+    default: return;
+  }
+
+  if (!isFinite(result)) { State.current = 'Error'; updateDisplay(); return; }
+  State.current = formatResult(result);
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+function factorial(n) {
+  if (n < 0 || !Number.isInteger(n)) return NaN;
+  if (n > 170) return Infinity;
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+function square() {
+  const x = parseFloat(State.current);
+  State.current = formatResult(x * x);
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+function sqrt() {
+  const x = parseFloat(State.current);
+  if (x < 0) { State.current = 'Error'; updateDisplay(); return; }
+  State.current = formatResult(Math.sqrt(x));
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+function reciprocal() {
+  const x = parseFloat(State.current);
+  if (x === 0) { State.current = 'Error'; updateDisplay(); return; }
+  State.current = formatResult(1 / x);
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+function doPercent() {
+  if (State.operator && State.previous !== null) {
+    // 有操作符时：百分比相对于 previous
+    const a = parseFloat(State.previous);
+    const b = parseFloat(State.current);
+    State.current = formatResult(a * b / 100);
+  } else {
+    const x = parseFloat(State.current);
+    State.current = formatResult(x / 100);
+  }
+  updateDisplay();
+}
+
+// ===== 程序员模式函数 =====
+function progOp(op) {
+  if (State.current === 'Error') return;
+  // 类似二元运算
+  const opMap = { and: '&', or: '|', xor: '^', mod: 'mod', shiftLeft: '<<', shiftRight: '>>' };
+  const opLabel = { and: 'AND', or: 'OR', xor: 'XOR', mod: 'mod', shiftLeft: 'Lsh', shiftRight: 'Rsh' }[op];
+
+  if (State.operator && !State.justEvaluated) {
+    progCalculate();
+  }
+
+  State.previous = State.current;
+  State.operator = op;
+  State.expression = formatByBase(State.previous) + ' ' + opLabel;
+  State.justEvaluated = false;
+  State.current = '0';
+  updateDisplay();
+  document.getElementById('result').textContent = formatByBase(State.previous);
+}
+
+function progCalculate() {
+  if (State.operator === null || State.previous === null) return;
+  const a = parseBigInt(State.previous);
+  const b = parseBigInt(State.current);
+  if (a === null || b === null) return;
+  let result;
+
+  switch (State.operator) {
+    case 'and':        result = a & b; break;
+    case 'or':         result = a | b; break;
+    case 'xor':        result = a ^ b; break;
+    case 'mod':        if (b === 0n) { State.current = 'Error'; return; } result = a % b; break;
+    case 'shiftLeft':  result = a << b; break;
+    case 'shiftRight': result = a >> b; break;
+    case '+':          result = a + b; break;
+    case '-':          result = a - b; break;
+    case '*':          result = a * b; break;
+    case '/':          if (b === 0n) { State.current = 'Error'; return; } result = a / b; break;
+    default: return;
+  }
+  State.current = result.toString();
+}
+
+function progFunc(fn) {
+  if (State.current === 'Error') return;
+  const x = parseBigInt(State.current);
+  if (x === null) return;
+  let result;
+  switch (fn) {
+    case 'abs':    result = x < 0n ? -x : x; break;
+    case 'double': result = x * 2n; break;
+    case 'half':   result = x / 2n; break;
+    case 'square': result = x * x; break;
+    default: return;
+  }
+  State.current = result.toString();
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+// 重写 equals 以支持程序员模式
+const originalEquals = equals;
+function equalsWrapper() {
+  if (State.mode === 'programmer') {
+    if (State.current === 'Error') return;
+    if (State.operator === null) return;
+    const opLabel = { and: 'AND', or: 'OR', xor: 'XOR', mod: 'mod', shiftLeft: 'Lsh', shiftRight: 'Rsh',
+                      '+': '+', '-': '−', '*': '×', '/': '÷' }[State.operator];
+    const exprText = formatByBase(State.previous) + ' ' + opLabel + ' ' + formatByBase(State.current) + ' =';
+    progCalculate();
+    if (State.current !== 'Error') {
+      addHistory(exprText, formatByBase(State.current));
+    }
+    State.expression = exprText;
+    State.justEvaluated = true;
+    State.operator = null;
+    State.previous = null;
+    updateDisplay();
+  } else {
+    originalEquals();
+  }
+}
+// 覆盖全局 equals
+window.equals = equalsWrapper;
+
+// ===== 内存操作 =====
+function memClear() {
+  State.memory = 0;
+  updateMemoryButtons();
+  renderMemory();
+}
+function memRecall() {
+  State.current = State.memory.toString();
+  State.justEvaluated = false;
+  updateDisplay();
+}
+function memAdd() {
+  State.memory += parseFloat(State.current) || 0;
+  updateMemoryButtons();
+  renderMemory();
+}
+function memSubtract() {
+  State.memory -= parseFloat(State.current) || 0;
+  updateMemoryButtons();
+  renderMemory();
+}
+function memStore() {
+  State.memory = parseFloat(State.current) || 0;
+  State.memoryList.unshift({ value: State.memory });
+  updateMemoryButtons();
+  renderMemory();
+}
+function updateMemoryButtons() {
+  const hasMem = State.memory !== 0 || State.memoryList.length > 0;
+  document.getElementById('mcBtn').disabled = !hasMem;
+  document.getElementById('mrBtn').disabled = !hasMem;
+}
+
+// ===== 历史记录 =====
+function addHistory(expr, val) {
+  State.history.unshift({ expression: expr, value: val });
+  if (State.history.length > 50) State.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  if (State.currentTab !== 'history') return;
+  const el = document.getElementById('panelContent');
+  if (State.history.length === 0) {
+    el.innerHTML = '<div class="panel-empty">尚无历史记录</div>';
+    return;
+  }
+  el.innerHTML = State.history.map((h, i) =>
+    `<div class="panel-item" onclick="recallHistory(${i})">
+      <div class="expr">${h.expression}</div>
+      <div class="val">${h.value}</div>
+    </div>`
+  ).join('');
+}
+
+function recallHistory(i) {
+  State.current = State.history[i].value.replace(/,/g, '');
+  State.justEvaluated = true;
+  updateDisplay();
+}
+
+function renderMemory() {
+  if (State.currentTab !== 'memory') return;
+  const el = document.getElementById('panelContent');
+  if (State.memoryList.length === 0 && State.memory === 0) {
+    el.innerHTML = '<div class="panel-empty">尚无内存数据</div>';
+    return;
+  }
+  const items = State.memory > 0 || State.memoryList.length === 0
+    ? [{ value: State.memory }]
+    : State.memoryList;
+  el.innerHTML = items.map((m, i) =>
+    `<div class="panel-item" onclick="recallMemory(${i})">
+      <div class="val">${formatNumber(m.value.toString())}</div>
+    </div>`
+  ).join('');
+}
+
+function recallMemory(i) {
+  const items = State.memoryList.length > 0 ? State.memoryList : [{ value: State.memory }];
+  State.current = items[i].value.toString();
+  State.justEvaluated = false;
+  updateDisplay();
+}
+
+// ===== 侧边栏 Tab =====
+State.currentTab = 'history';
+
+function switchTab(tab) {
+  State.currentTab = tab;
+  document.querySelectorAll('.panel-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === tab);
+  });
+  document.getElementById('panelLabel').textContent = tab === 'history' ? '历史记录' : '内存';
+  if (tab === 'history') renderHistory();
+  else renderMemory();
+}
+
+function clearPanel() {
+  if (State.currentTab === 'history') {
+    State.history = [];
+    renderHistory();
+  } else {
+    State.memory = 0;
+    State.memoryList = [];
+    updateMemoryButtons();
+    renderMemory();
+  }
+}
+
+// ===== 键盘支持 =====
+document.addEventListener('keydown', (e) => {
+  const key = e.key;
+  if (key >= '0' && key <= '9') inputNum(key);
+  else if (key === '.' || key === ',') inputDot();
+  else if (key === '+') setOperator('+');
+  else if (key === '-') setOperator('-');
+  else if (key === '*') setOperator('*');
+  else if (key === '/') { e.preventDefault(); setOperator('/'); }
+  else if (key === 'Enter' || key === '=') { e.preventDefault(); equals(); }
+  else if (key === 'Backspace') backspace();
+  else if (key === 'Escape') clearAll();
+  else if (key === 'Delete') clearEntry();
+  else if (key === '%') doPercent();
+});
+
+// 点击外部关闭模式菜单
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('modeMenu');
+  const hamburger = e.target.closest('.hamburger');
+  if (!hamburger && !menu.contains(e.target)) {
+    menu.classList.remove('open');
+  }
+});
+
+// ===== 初始化 =====
+loadButtons('standard');
+updateDisplay();
+updateMemoryButtons();
+renderHistory();
+</script>
+</body>
+</html>
